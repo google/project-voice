@@ -15,18 +15,20 @@
  */
 
 import {css, html, LitElement} from 'lit';
-import {customElement} from 'lit/decorators.js';
+import {customElement, state} from 'lit/decorators.js';
 
 const KEYS = [
   ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
   ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
   ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
-  ['z', 'x', 'c', 'v', 'b', 'n', 'm', '?', '!'],
+  ['⇧', 'z', 'x', 'c', 'v', 'b', 'n', 'm', '?', '!'],
   [',', ' ', '.'],
 ];
 
 @customElement('pv-qwerty-keyboard')
 export class PvQwertyKeyboard extends LitElement {
+  @state() private isUppercase = false;
+
   static styles = css`
     .container {
       display: flex;
@@ -48,6 +50,11 @@ export class PvQwertyKeyboard extends LitElement {
       text-align: center;
     }
 
+    button.shift-key.active {
+      background: #8ab4f8;
+      color: white;
+    }
+
     .row {
       display: flex;
       gap: 0.5rem;
@@ -56,6 +63,11 @@ export class PvQwertyKeyboard extends LitElement {
 
     .row.odd button {
       background: var(--color-secondary);
+    }
+
+    .row.odd button.shift-key.active {
+      background: #8ab4f8;
+      color: white;
     }
 
     .row button:focus,
@@ -69,22 +81,34 @@ export class PvQwertyKeyboard extends LitElement {
       ${KEYS.map(
         (row, i) =>
           html`<div class="row ${i % 2 === 0 ? 'even' : 'odd'}">
-            ${row.map(
-              key =>
-                html`<button
-                  @click=${() => {
+            ${row.map(key => {
+              const isShiftKey = key === '⇧';
+              const displayKey =
+                !isShiftKey && this.isUppercase ? key.toUpperCase() : key;
+              return html`<button
+                class="${isShiftKey
+                  ? `shift-key ${this.isUppercase ? 'active' : ''}`
+                  : ''}"
+                @click=${() => {
+                  if (isShiftKey) {
+                    this.isUppercase = !this.isUppercase;
+                  } else {
                     this.dispatchEvent(
                       new CustomEvent('character-select', {
-                        detail: key,
+                        detail: displayKey,
                         bubbles: true,
                         composed: true,
                       }),
                     );
-                  }}
-                >
-                  ${key}
-                </button>`,
-            )}
+                    if (this.isUppercase) {
+                      this.isUppercase = false;
+                    }
+                  }
+                }}
+              >
+                ${displayKey}
+              </button>`;
+            })}
           </div>`,
       )}
     </div>`;

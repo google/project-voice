@@ -36,6 +36,11 @@ answers:
 1. was
 2. am
 3. -talian
+{% if persona %}
+
+FYI: The user's profile is as follows:
+{{ persona }}
+{% endif %}
 
 sentence: "{{ text }}"
 answers:

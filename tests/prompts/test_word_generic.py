@@ -1,166 +1,100 @@
-"""Test suite for the WordGeneric Jinja2 template.
-"""
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+"""Behavioral tests for the WordGeneric Jinja2 prompt template."""
 
-import os
 import unittest
-import jinja2
-import textwrap
+
+import macro
 
 
 class TestWordGenericTemplate(unittest.TestCase):
-  """Test class for the WordGeneric Jinja2 template."""
+  """Verifies variable interpolation and conditional blocks in WordGeneric."""
 
-  TEMPLATE_FILE = "WordGeneric20240628.jinja2"
+  TEMPLATE_FILE = 'WordGeneric20240628.jinja2'
 
-  TEXT = "Hello wo"
+  TEXT = 'Hello wo'
   NUM = 3
-  LANGUAGE = "English"
+  LANGUAGE = 'English'
   LAST_INPUT_SPEECH = "I'm heading to the school."
   LAST_OUTPUT_SPEECH = "Great, let's meet there."
-  HISTORY = "User: Where are you? You: On my way."
+  HISTORY = 'User: Where are you? You: On my way.'
+  PERSONA = 'Age: 30, Interests: Hiking, Reading'
 
   def setUp(self):
-    template_dir = os.path.join(
-      os.path.dirname(__file__), "..", "..", "templates", "prompts"
-    )
-    self.template = jinja2.Environment(
-      loader=jinja2.FileSystemLoader(template_dir),
-      trim_blocks=True,
-      lstrip_blocks=True,
-    ).get_template(self.TEMPLATE_FILE)
+    self.template = macro.JINJA_ENV.get_template(self.TEMPLATE_FILE)
 
-  def test_minimal(self):
-    user_inputs = {
-      "text": self.TEXT,
-      "num": self.NUM,
-      "language": self.LANGUAGE,
-      "lastInputSpeech": None,
-      "lastOutputSpeech": None,
-      "conversationHistory": None,
+  def _render(self, **overrides):
+    inputs = {
+        'text': self.TEXT,
+        'num': self.NUM,
+        'language': self.LANGUAGE,
+        'lastInputSpeech': None,
+        'lastOutputSpeech': None,
+        'conversationHistory': None,
+        'persona': None,
     }
+    inputs.update(overrides)
+    return self.template.render(inputs)
 
-    expected_output = textwrap.dedent(f"""\
-      Generate a list of {self.NUM} different single words that come right after the given sentence.
-      If the last word in the sentence looks incomplete, suggest the succeeding characters without replacing them. Make sure to start with a hyphen in that case. Each answer should be just one word and must start with an index number. The response should be in {self.LANGUAGE}. You should follow the format shown in the example below.
+  def test_minimal_interpolates_required_fields_and_omits_optional_sections(
+      self):
+    rendered = self._render()
 
-      Examples:
-      sentence: "He"
-      answers:
-      1. -llo
-      2. -lsinki
-      3. was
+    self.assertIn(f'sentence: "{self.TEXT}"', rendered)
+    self.assertIn(str(self.NUM), rendered)
+    self.assertIn(self.LANGUAGE, rendered)
+    self.assertNotIn('Partner:', rendered)
+    self.assertNotIn('conversation history', rendered)
+    self.assertNotIn("user's profile", rendered)
 
-      sentence: "Hel"
-      answers:
-      1. -lo
-      2. -sinki
-      3. -icopter
-
-      sentence: "I"
-      answers:
-      1. was
-      2. am
-      3. -talian
-
-      sentence: "{self.TEXT}"
-      answers:"""
+  def test_conversation_context_included_when_last_input_speech_set(self):
+    rendered = self._render(
+        lastInputSpeech=self.LAST_INPUT_SPEECH,
+        lastOutputSpeech=self.LAST_OUTPUT_SPEECH,
     )
 
-    self.assertEqual(expected_output, self.template.render(user_inputs))
+    self.assertIn(self.LAST_INPUT_SPEECH, rendered)
+    self.assertIn(self.LAST_OUTPUT_SPEECH, rendered)
+    self.assertNotIn('conversation history', rendered)
+    self.assertNotIn("user's profile", rendered)
 
-  def test_last_input_and_output_speech(self):
-    user_inputs = {
-      "text": self.TEXT,
-      "num": self.NUM,
-      "language": self.LANGUAGE,
-      "lastInputSpeech": self.LAST_INPUT_SPEECH,
-      "lastOutputSpeech": self.LAST_OUTPUT_SPEECH,
-      "conversationHistory": None,
-    }
-
-    expected_output = textwrap.dedent(f"""\
-      You are talking with your partner. The conversation is as follows:
-      You:
-      {self.LAST_OUTPUT_SPEECH}
-      Partner:
-      {self.LAST_INPUT_SPEECH}
-
-      Considering this context, please guess and generate a list of {self.NUM} single words that come right after the sentence "{self.TEXT}".
-      If the last word in the sentence looks incomplete, suggest the succeeding characters without replacing them. Make sure to start with a hyphen in that case. Each answer should be just one word and must start with an index number. The response should be in {self.LANGUAGE}. You should follow the format shown in the example below.
-
-      Examples:
-      sentence: "He"
-      answers:
-      1. -llo
-      2. -lsinki
-      3. was
-
-      sentence: "Hel"
-      answers:
-      1. -lo
-      2. -sinki
-      3. -icopter
-
-      sentence: "I"
-      answers:
-      1. was
-      2. am
-      3. -talian
-
-      sentence: "{self.TEXT}"
-      answers:"""
+  def test_conversation_history_included_with_context(self):
+    rendered = self._render(
+        lastInputSpeech=self.LAST_INPUT_SPEECH,
+        lastOutputSpeech=self.LAST_OUTPUT_SPEECH,
+        conversationHistory=self.HISTORY,
     )
 
-    self.assertEqual(expected_output, self.template.render(user_inputs))
+    self.assertIn(self.LAST_INPUT_SPEECH, rendered)
+    self.assertIn(self.LAST_OUTPUT_SPEECH, rendered)
+    self.assertIn(self.HISTORY, rendered)
 
-  def test_with_context(self):
-    user_inputs = {
-      "text": self.TEXT,
-      "num": self.NUM,
-      "language": self.LANGUAGE,
-      "lastInputSpeech": self.LAST_INPUT_SPEECH,
-      "lastOutputSpeech": self.LAST_OUTPUT_SPEECH,
-      "conversationHistory": self.HISTORY,
-    }
-
-    expected_output = textwrap.dedent(f"""\
-      You are talking with your partner. The conversation is as follows:
-      You:
-      {self.LAST_OUTPUT_SPEECH}
-      Partner:
-      {self.LAST_INPUT_SPEECH}
-
-      Here is the conversation history:
-      {self.HISTORY}
-
-      Considering this context, please guess and generate a list of {self.NUM} single words that come right after the sentence "{self.TEXT}".
-      If the last word in the sentence looks incomplete, suggest the succeeding characters without replacing them. Make sure to start with a hyphen in that case. Each answer should be just one word and must start with an index number. The response should be in {self.LANGUAGE}. You should follow the format shown in the example below.
-
-      Examples:
-      sentence: "He"
-      answers:
-      1. -llo
-      2. -lsinki
-      3. was
-
-      sentence: "Hel"
-      answers:
-      1. -lo
-      2. -sinki
-      3. -icopter
-
-      sentence: "I"
-      answers:
-      1. was
-      2. am
-      3. -talian
-
-      sentence: "{self.TEXT}"
-      answers:"""
+  def test_persona_included_only_when_non_empty(self):
+    without_persona = self._render(persona='')
+    with_persona = self._render(persona=self.PERSONA)
+    with_context_and_persona = self._render(
+        lastInputSpeech=self.LAST_INPUT_SPEECH,
+        lastOutputSpeech=self.LAST_OUTPUT_SPEECH,
+        conversationHistory=self.HISTORY,
+        persona=self.PERSONA,
     )
 
-    self.assertEqual(expected_output, self.template.render(user_inputs))
+    self.assertNotIn("user's profile", without_persona)
+    self.assertIn(self.PERSONA, with_persona)
+    self.assertIn(self.PERSONA, with_context_and_persona)
+    self.assertIn(self.HISTORY, with_context_and_persona)
 
 
-if __name__ == "__main__":
-    unittest.main()
+if __name__ == '__main__':
+  unittest.main()

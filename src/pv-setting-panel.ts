@@ -23,6 +23,7 @@ import '@material/web/tabs/primary-tab.js';
 import '@material/web/tabs/tabs.js';
 import '@material/web/textfield/filled-text-field.js';
 import '@material/web/select/outlined-select.js';
+import '@material/web/divider/divider.js';
 import '@material/web/dialog/dialog.js';
 import '@material/web/slider/slider.js';
 
@@ -110,6 +111,21 @@ export class PvSettingPanel extends SignalWatcher(LitElement) {
     .pv-persona-text-field,
     .pv-initial-phrase-text-field {
       width: 100%;
+    }
+
+    .tts-section-header {
+      padding: 0.75rem 1rem 0.25rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--md-sys-color-primary, #6750a4);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    md-divider {
+      margin: 0.25rem 0;
     }
 
   `;
@@ -295,18 +311,26 @@ export class PvSettingPanel extends SignalWatcher(LitElement) {
           >
             <div slot="headline">Default</div>
           </md-select-option>
-          ${window.speechSynthesis
-            .getVoices()
-            .filter(voice => voice.lang.startsWith(this.state.lang.code))
-            .map(
-              voice =>
-                html`<md-select-option
-                  value="${voice.name}"
-                  ?selected="${this.state.voiceName === voice.name}"
-                >
-                  <div slot="headline">${voice.name}</div>
-                </md-select-option>`,
-            )}
+          ${(() => {
+            const localVoices = window.speechSynthesis
+              .getVoices()
+              .filter(voice => voice.lang.startsWith(this.state.lang.code));
+            return localVoices.length > 0
+              ? html`
+                  <md-divider></md-divider>
+                  <div class="tts-section-header">${msg('Web Speech API')}</div>
+                  ${localVoices.map(
+                    voice =>
+                      html`<md-select-option
+                        value="${voice.name}"
+                        ?selected="${this.state.voiceName === voice.name}"
+                      >
+                        <div slot="headline">${voice.name}</div>
+                      </md-select-option>`,
+                  )}
+                `
+              : '';
+          })()}
 
 
         </md-outlined-select>
