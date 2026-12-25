@@ -28,11 +28,11 @@
     "node": ">=16.0.0"
   },
   "devDependencies": {
-    "@lit/localize-tools": "^0.8.0",
+    "@lit/localize-tools": "^0.8.2",
     "@storybook/addon-docs": "^9.1.5",
     "@storybook/web-components": "^9.1.5",
     "@storybook/web-components-vite": "^9.1.5",
-    "@types/dom-speech-recognition": "^0.0.6",
+    "@types/dom-speech-recognition": "^0.0.12",
     "@types/jasmine": "^5.1.9",
     "@types/node": "^24.3.1",
     "concurrently": "^9.2.1",
@@ -53,8 +53,8 @@
     "@lit/localize": "^0.12.1",
     "@material/web": "^2.4.0",
     "diff-match-patch": "^1.0.5",
-    "lit": "^3.3.1",
-    "signal-polyfill": "^0.2.2",
+    "lit": "^3.3.3",
+    "signal-polyfill": "^0.2.3",
     "simhash-js": "github:beketa/simhash-js"
   }
 }
