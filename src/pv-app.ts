@@ -88,19 +88,16 @@ const MODIFIABLE_TEXT_LENGTH = 10;
 const MAX_SENTENCE_LENGTH_NICE_TO_LLM = 30;
 const MAX_DIFFS = 10;
 
-const {setLocale} = configureLocalization({
+const {getLocale, setLocale} = configureLocalization({
   sourceLocale,
   targetLocales,
   loadLocale: async locale => {
-    return new Promise(resolve => {
-      switch (locale) {
-        case 'ja':
-          resolve(jaModule);
-          break;
-        default:
-          resolve({} as LocaleModule);
-      }
-    });
+    switch (locale) {
+      case 'ja':
+        return jaModule;
+      default:
+        return {} as LocaleModule;
+    }
   },
 });
 
@@ -350,7 +347,32 @@ export class PvAppElement extends SignalWatcher(LitElement) {
   private settingPanel?: PvSettingPanel;
 
   @property({type: String, attribute: 'feature-locale'})
-  locale = 'ja';
+  locale = '';
+
+  private localePromise?: Promise<void>;
+
+  private updateLocale(): Promise<void> {
+    const targetLocale =
+      this.locale ||
+      (this.stateInternal.lang.code.startsWith('ja') ? 'ja' : 'en');
+    try {
+      this.localePromise = setLocale(targetLocale);
+    } catch (e) {
+      console.error(
+        `Invalid or unsupported locale "${targetLocale}", falling back to sourceLocale`,
+        e,
+      );
+      this.localePromise = setLocale(sourceLocale);
+    }
+    return this.localePromise;
+  }
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const result = await super.getUpdateComplete();
+    await this.localePromise;
+    await super.getUpdateComplete();
+    return result;
+  }
 
   @property({type: String, attribute: 'feature-sentence-macro-id'})
   private sentenceMacroId: string | null = null;
@@ -397,8 +419,6 @@ export class PvAppElement extends SignalWatcher(LitElement) {
       new ConfigStorage(this.featureStorageDomain, CONFIG_DEFAULT),
     );
 
-    setLocale(this.locale ? this.locale : 'ja');
-
     this.stateInternal.features = {
       languages: this.languageLabels.split(','),
       sentenceMacroId: this.sentenceMacroId,
@@ -412,6 +432,7 @@ export class PvAppElement extends SignalWatcher(LitElement) {
         this.stateInternal.features.languages;
     }
     this.stateInternal.lang = LANGUAGES[this.stateInternal.checkedLanguages[0]];
+    this.updateLocale();
     this.stateInternal.keyboard =
       this.stateInternal.lang.keyboards[this.keyboardIndex];
 
@@ -435,6 +456,9 @@ export class PvAppElement extends SignalWatcher(LitElement) {
 
   updated(changedProps: Map<string, unknown>) {
     super.updated?.(changedProps);
+    if (changedProps.has('locale')) {
+      this.updateLocale();
+    }
     // Always-on speech recognition effect
     if (
       this.state.features.featureEnableSpeechInput &&
@@ -520,7 +544,9 @@ export class PvAppElement extends SignalWatcher(LitElement) {
   }
 
   private isBlank() {
-    return this.textField && this.textField.value === '';
+    return this.textField
+      ? this.textField.value === ''
+      : this.stateInternal.text === '';
   }
 
   private updateConversationHistory() {
@@ -637,6 +663,7 @@ export class PvAppElement extends SignalWatcher(LitElement) {
 
   private timeoutId: number | undefined;
   private inFlightRequests = 0;
+  private suggestionRequestId = 0;
 
   private prevCallsMs: number[] = [];
 
@@ -648,8 +675,10 @@ export class PvAppElement extends SignalWatcher(LitElement) {
     return Math.min(150 * (this.prevCallsMs.length - 1), 300);
   }
 
-  async updateSuggestions() {
+  updateSuggestions() {
     window.clearTimeout(this.timeoutId);
+    const requestId = ++this.suggestionRequestId;
+    this.apiClient.abortFetch();
 
     const now = Date.now();
     this.prevCallsMs.push(now);
@@ -667,7 +696,6 @@ export class PvAppElement extends SignalWatcher(LitElement) {
 
     if (isBlankAtCall) {
       if (!hasHistoryOrMemory) {
-        this.apiClient.abortFetch();
         this.isLoading = false;
         this.suggestions = [];
         this.words = [];
@@ -682,6 +710,11 @@ export class PvAppElement extends SignalWatcher(LitElement) {
         cacheEntry.historyKey === historyKey &&
         cacheEntry.memoryKey === memoryKey
       ) {
+        // Gate 1: Check cache validity against latest sequence ID.
+        if (requestId !== this.suggestionRequestId) {
+          return;
+        }
+        this.isLoading = false;
         this.suggestions = cacheEntry.suggestions;
         this.words = [];
         this.requestUpdate();
@@ -690,6 +723,10 @@ export class PvAppElement extends SignalWatcher(LitElement) {
     }
 
     this.timeoutId = window.setTimeout(async () => {
+      // Gate 2: Pre-dispatch check (has user typed while debounce timer was ticking?)
+      if (requestId !== this.suggestionRequestId) {
+        return;
+      }
       this.inFlightRequests++;
       this.isLoading = true;
       const [firstHalf, secondHalf] = splitLastFewSentencesForLLM(
@@ -711,25 +748,33 @@ export class PvAppElement extends SignalWatcher(LitElement) {
         );
       }
 
-      const result = await this.apiClient.fetchSuggestions(
-        secondHalf,
-        this.stateInternal.lang.promptName,
-        this.stateInternal.model,
-        {
-          sentenceMacroId,
-          wordMacroId,
-          persona: this.stateInternal.persona,
-          lastInputSpeech: this.state.lastInputSpeech,
-          lastOutputSpeech: this.state.lastOutputSpeech,
-          conversationHistory: historyKey,
-          sentenceEmotion: this.state.emotion,
-        },
-      );
-      this.inFlightRequests--;
-      if (this.inFlightRequests === 0) {
-        this.isLoading = false;
+      let result: [string[], string[]] | null = null;
+      try {
+        result = await this.apiClient.fetchSuggestions(
+          secondHalf,
+          this.stateInternal.lang.promptName,
+          this.stateInternal.model,
+          {
+            sentenceMacroId,
+            wordMacroId,
+            persona: this.stateInternal.persona,
+            lastInputSpeech: this.state.lastInputSpeech,
+            lastOutputSpeech: this.state.lastOutputSpeech,
+            conversationHistory: historyKey,
+            sentenceEmotion: this.state.emotion,
+          },
+        );
+      } catch (error) {
+        console.error('API client fetchSuggestions failed.', error);
+      } finally {
+        this.inFlightRequests--;
+        if (this.inFlightRequests === 0) {
+          this.isLoading = false;
+        }
       }
-      if (!result) {
+
+      // Gate 3: Final settlement check (discard stale out-of-order responses)
+      if (!result || requestId !== this.suggestionRequestId) {
         return;
       }
       const [sentenceValues, words] = result;
@@ -842,6 +887,7 @@ export class PvAppElement extends SignalWatcher(LitElement) {
   private switchLanguage() {
     this.state.lang =
       LANGUAGES[this.state.checkedLanguages[this.languageIndex]];
+    this.updateLocale();
     this.keyboardIndex = 0;
     this.state.keyboard = this.state.lang.keyboards[this.keyboardIndex];
     this.emotions = this.stateInternal.lang.emotions;
@@ -1066,4 +1112,5 @@ export const TEST_ONLY = {
   splitLastFewSentencesForLLM,
   splitLastSentence,
   splitToSentences,
+  getLocale,
 };

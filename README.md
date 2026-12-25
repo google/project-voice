@@ -17,8 +17,8 @@ Project VOICE is a web application built on Gemini API, and it’s designed to b
 1. In the Google Cloud console, on the project selector page, select or create a Google Cloud project.\
     [Go to project selector](https://console.cloud.google.com/projectselector2/home/dashboard)
 1. Make sure that billing is enabled for your Google Cloud project. See [this page](https://cloud.google.com/billing/docs/how-to/verify-billing-enabled#confirm_billing_is_enabled_on_a_project) for details.
-1. Enable Gemini API.\
-    [Gemini API](https://console.cloud.google.com/flows/enableapi?apiid=generativelanguage.googleapis.com)
+1. Enable Vertex AI API.\
+    [Vertex AI API](https://console.cloud.google.com/flows/enableapi?apiid=aiplatform.googleapis.com)
 1. [Install](https://cloud.google.com/sdk/docs/install) the Google Cloud CLI.
 1. To initialize the gcloud CLI, run the following command:
     ```
@@ -27,6 +27,9 @@ Project VOICE is a web application built on Gemini API, and it’s designed to b
 1. Run the following commands to configure the project and Application Default Credentials:
     ```
     gcloud auth login
+    ```
+    ```
+    gcloud auth application-default login
     ```
     ```
     gcloud config set project <YOUR_PROJECT_ID>
@@ -42,10 +45,6 @@ Project VOICE is a web application built on Gemini API, and it’s designed to b
 
 1. Run `git clone <this repo>`.
 1. Install libraries by running `npm i`.
-1. Set the environment variables for the Gemini API access:
-    ```bash
-    export GEMINI_API_KEY=YOUR_API_KEY
-    ```
 
 1. Run the local development server by running `npm run dev`. This will start a local demo at http://localhost:5000/.
 
@@ -61,8 +60,8 @@ This project uses [`lit-localize`](https://lit.dev/docs/localization/overview/) 
 This app is designed to be deployed to Google App Engine primarily.
 Keep the following in mind when you deploy the app to your own Google Cloud project.
 
+1. **IAM Roles**: Ensure the App Engine default service account has the **Vertex AI User** (`roles/aiplatform.user`) role for Gemini model access via Application Default Credentials (ADC).
 1. **Secrets Management**: It is recommended to use Secret Manager for storing secrets. Create secrets with the following names in your Google Cloud project:
-    - `GEMINI_API_KEY`: Your API key for the Gemini API.
     - `SECRET_KEY`: A unique, secret string used for CSRF validation.
 
     Ensure the App Engine default service account has the **Secret Manager Secret Accessor** role.
@@ -70,7 +69,6 @@ Keep the following in mind when you deploy the app to your own Google Cloud proj
     Alternatively, you can still set them in `app.yaml` (though not recommended for security reasons):
     ```yaml
     env_variables:
-        GEMINI_API_KEY: "YOUR_API_KEY"
         SECRET_KEY: "YOUR_OWN_VALUE"
     ```
 

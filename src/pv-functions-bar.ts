@@ -330,5 +330,8 @@ export class PvFunctionsBar extends SignalWatcher(LitElement) {
 
   private onTtsEnd() {
     this.isTtsReading = false;
+    this.dispatchEvent(
+      new CustomEvent('tts-end', {bubbles: true, composed: true}),
+    );
   }
 }

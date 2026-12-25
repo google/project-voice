@@ -21,3 +21,6 @@ import './test_pv-app.js';
 import './test_pv-suggestion-stripe.js';
 import './test_state.js';
 import './test_language.js';
+import './test_pv-functions-bar.js';
+import './test_pv-setting-panel.js';
+import './test_pv-qwerty-keyboard.js';

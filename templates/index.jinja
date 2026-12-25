@@ -1,1 +1,13 @@
 {% extends "base.jinja" %}
+
+{% block content %}
+{% if app_attributes %}
+<pv-app
+    {% for key, value in app_attributes.items() %}
+    {{ key }}="{{ value }}"
+    {% endfor %}
+></pv-app>
+{% else %}
+{{ super() }}
+{% endif %}
+{% endblock %}

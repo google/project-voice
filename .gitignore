@@ -1,4 +1,5 @@
 .DS_Store
+.idea
 .venv
 __pycache__
 node_modules
@@ -13,4 +14,5 @@ static/locales/
 uv.lock
 requirements.txt
 .python-version
+*.egg-info/
 

@@ -24,7 +24,7 @@ It can be run in two modes:
      word-macro-id: 'WordGeneric20240628'
    Usage:
      $ export API_KEY=(API key)
-     $ python3 simple_simulator_ja.py
+     $ uv run --group simulator tools/simple_simulator_ja.py
 
 2. Batch Mode: For experiments and comparisons.
    Processes an entire input file and appends a single summary row to a CSV file.
@@ -32,7 +32,7 @@ It can be run in two modes:
    Usage:
      $ export API_KEY=(API key)
      $ PYTHONPATH=(Path to VOICE app: use pwd command at usa-input directory)
-     $ python3 simple_simulator_ja.py \
+     $ uv run --group simulator tools/simple_simulator_ja.py \
       --input <input.txt> \
       --output <results.csv> \
       --model-id 'gemini-3-flash-preview' \
